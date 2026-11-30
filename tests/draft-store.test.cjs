@@ -120,3 +120,15 @@ test("static isolation: no network or silent storage writes at load",()=>{
   assert.match(html,/src="\.\/draft-store\.js" defer/);
   assert.match(entryCode,/store\.openDraft\(envelope,buildManualCsv\)/);
 });
+
+test("blocked database open closes any late connection without reading local records",async()=>{
+  let request,closed=0,transactions=0;
+  const db={close(){closed++},transaction(){transactions++;throw Error("unexpected transaction")}};
+  const {store}=getModules({open(){request={result:db};return request}});
+  const pending=store.loadSnapshot();
+  request.onblocked();
+  await assert.rejects(pending,/blocked by another tab/);
+  request.onsuccess();
+  assert.equal(closed,1);
+  assert.equal(transactions,0);
+});
