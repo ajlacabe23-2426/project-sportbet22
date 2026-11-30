@@ -66,13 +66,19 @@
     if(!root.indexedDB) return Promise.reject(Error("On-device database unavailable"));
     return new Promise((resolve,reject)=>{
       const request=root.indexedDB.open(DB,1);
+      let abandoned=false;
       request.onupgradeneeded=()=>{
         if(!request.result.objectStoreNames.contains(STORE))
           request.result.createObjectStore(STORE);
       };
-      request.onsuccess=()=>resolve(request.result);
+      request.onsuccess=()=>{
+        const db=request.result;
+        if(abandoned){db.close();return;}
+        db.onversionchange=()=>db.close();
+        resolve(db);
+      };
       request.onerror=()=>reject(request.error||Error("Could not open on-device storage"));
-      request.onblocked=()=>reject(Error("On-device storage is blocked by another tab"));
+      request.onblocked=()=>{abandoned=true;reject(Error("On-device storage is blocked by another tab"));};
     });
   }
   async function transact(mode,operation,value){
