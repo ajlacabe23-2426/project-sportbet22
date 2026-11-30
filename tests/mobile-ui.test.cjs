@@ -214,3 +214,19 @@ test("multi-season importer still rejects repeat game IDs and ambiguous same-day
   assert.throws(()=>parse(header+line("2025-01-21","")+line("2025-01-21","G2")) ,/Ambiguous same-day/);
   assert.throws(()=>parse(header+line("2025-01-21","G2")+line("2025-01-21","")) ,/Duplicate player and game date/);
 });
+
+test("dashboard preserves privacy restrictions and local-only script loading",()=>{
+  const html=fs.readFileSync(path.join(root,"mobile/index.html"),"utf8");
+  assert.match(html,/<meta name="referrer" content="no-referrer">/);
+  const policy=html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/);
+  assert.ok(policy,"CSP required");
+  const directives=new Map(policy[1].split(";").map(part=>{
+    const [name,...values]=part.trim().split(/\s+/);
+    return [name,values.join(" ")];
+  }));
+  for(const [name,value] of [["default-src","'none'"],["script-src","'self'"],["connect-src","'self'"],["base-uri","'none'"],["form-action","'none'"]])
+    assert.equal(directives.get(name),value);
+  const scripts=[...html.matchAll(/<script\b([^>]*)>/gi)];
+  assert.ok(scripts.length>0);
+  for(const [,attrs] of scripts) assert.match(attrs,/\bsrc="\.\/[a-z0-9-]+\.js"/i);
+});
