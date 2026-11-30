@@ -132,3 +132,13 @@ test("blocked database open closes any late connection without reading local rec
   assert.equal(closed,1);
   assert.equal(transactions,0);
 });
+
+test("local snapshot checksum must be a canonical primitive hexadecimal digest",async()=>{
+  const {store,buildCsv}=getModules();
+  const snap=await store.sealDraft(sample,buildCsv,hash);
+  for(const bad of [snap.sha256+"\n",[snap.sha256],{toString:()=>snap.sha256},snap.sha256.toUpperCase()]){
+    await assert.rejects(store.sealDraft(sample,buildCsv,async()=>({hash:bad,byteLength:snap.byteLength})),/Invalid checksum/);
+    await assert.rejects(store.openDraft({...snap,sha256:bad},buildCsv,hash),/invalid saved draft format/);
+  }
+  assert.equal(JSON.stringify(await store.openDraft(snap,buildCsv,hash)),JSON.stringify(sample));
+});
