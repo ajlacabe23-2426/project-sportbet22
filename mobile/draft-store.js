@@ -10,6 +10,7 @@
   const FIELDS=["game_id","player_id","game_date","opponent","home","minutes",
     "points","rebounds","assists"];
   const DIGEST=/^[0-9a-f]{64}$/;
+  const validDigest=value=>typeof value==="string"&&value.length===64&&DIGEST.test(value);
   function normalizedRows(rows){
     if(!Array.isArray(rows)||rows.length<1||rows.length>500)
       throw Error("Draft must have 1–500 entries");
@@ -27,7 +28,7 @@
     if(typeof TextEncoder==="undefined")throw Error("Text encoding unavailable");
     const bytes=new TextEncoder().encode(csv);
     const hash=await root.SportProbIntegrity?.sha256ArrayBuffer(bytes.buffer);
-    if(!hash||!DIGEST.test(hash))
+    if(!validDigest(hash))
       throw Error("SHA-256 is unavailable; local persistence requires a secure browser context");
     return {hash,byteLength:bytes.byteLength};
   }
@@ -36,7 +37,7 @@
     const copies=normalizedRows(rows);
     const csv=buildCsv(copies);
     const {hash,byteLength}=await hashFn(csv);
-    if(!DIGEST.test(hash)||!Number.isSafeInteger(byteLength)||byteLength<1||byteLength>2_000_000)
+    if(!validDigest(hash)||!Number.isSafeInteger(byteLength)||byteLength<1||byteLength>2_000_000)
       throw Error("Invalid checksum");
     return {
       schema:SCHEMA,revision:1,rows:copies,rowCount:copies.length,
@@ -47,7 +48,7 @@
     if(!snapshot||typeof snapshot!=="object"||Array.isArray(snapshot)||
        snapshot.schema!==SCHEMA||snapshot.revision!==1||
        !Number.isSafeInteger(snapshot.rowCount)||snapshot.rowCount<1||
-       !DIGEST.test(snapshot.sha256||"")||
+       !validDigest(snapshot.sha256)||
        !Number.isSafeInteger(snapshot.byteLength)||snapshot.byteLength<1||
        snapshot.byteLength>2_000_000||
        typeof snapshot.savedAt!=="string"||
